@@ -1,168 +1,73 @@
-# Audify-JS-Plus
+# Audify Plus
 
-**Made with ❤️ by VoiceHype, Alhamdulillah! Visit [voicehype.ai](https://voicehype.ai)**
+Record, play and Opus-encode audio from Node.js without compiling anything.
 
-> If you're a developer looking to work faster and more efficiently, check out our tool VoiceHype — a powerful SaaS product built specifically for developers who want to speak instead of type. With VoiceHype, you can not only generate accurate transcriptions by voice, but also optimize and interact with your transcripts using advanced LLMs like Claude. It supports multiple smart modes tailored to different tasks and use-cases. Alhamdulillah, it's available as a VS Code extension — just search for "VoiceHype" on the marketplace and give it a try. It's made with developers in mind, and we hope you'll find it truly useful, InshaaAllah.
-
-Enhanced cross-platform audio I/O library with VS Code extension support. Based on the original [Audify](https://github.com/almoghamdani/audify) project with **pre-bundled** binaries.
-
-## Motivation
-
-We couldn't find any robust solution for audio I/O library that works seamlessly in VS Code extensions without going through the hassle of compiling binaries. Audify-JS-Plus addresses this by providing pre-built binaries for Windows, macOS, and Linux.
-
-## ✨ Features
-
-- **Cross-platform audio processing** - Works on Windows, macOS, and Linux
-- **VS Code extension optimized** - Direct binary loading without file system operations
-- **Opus encoding/decoding** - High-quality audio compression
-- **RtAudio integration** - Real-time audio input/output
-- **Zero dependencies** - All native binaries included
-
-## 🚀 Installation
+This is [Audify](https://github.com/almoghamdani/audify) with its native binaries shipped inside the package. I made it because native audio modules are hard to use in a VS Code extension, where you can't ask people to install a compiler. It was built for VoiceHype, my voice-to-prompt tool for developers.
 
 ```bash
-npm i @voicehype/audify-plus
+npm install @voicehype/audify-plus
 ```
 
-## 📋 Supported Platforms
+| System | Architectures |
+| :-- | :-- |
+| Windows | x64, ia32 |
+| macOS | x64, arm64 |
+| Linux | x64, arm64, arm |
 
-- **Windows**: x64, ia32
-- **macOS**: x64, arm64 (Apple Silicon)
-- **Linux**: x64, arm64, arm
-
-## 🔧 Usage
-
-### Opus Encode & Decode
+## Encode and decode Opus
 
 ```javascript
 const { OpusEncoder, OpusDecoder, OpusApplication } = require("@voicehype/audify-plus");
 
-// Init encoder and decoder
-// Sample rate is 48kHz and the amount of channels is 2
-// The opus coding mode is optimized for audio
 const encoder = new OpusEncoder(48000, 2, OpusApplication.OPUS_APPLICATION_AUDIO);
 const decoder = new OpusDecoder(48000, 2);
 
-const frameSize = 1920; // 40ms
-const buffer = ... // Your PCM audio buffer
+const frameSize = 1920;                     // 40 ms at 48 kHz
+const pcm = Buffer.alloc(frameSize * 2 * 2); // 2 channels, 2 bytes per sample
 
-// Encode and then decode
-var encoded = encoder.encode(buffer, frameSize);
-var decoded = decoder.decode(encoded, frameSize);
+const packet = encoder.encode(pcm, frameSize);
+const decoded = decoder.decode(packet, frameSize);
 ```
 
-### Record Audio and Play it Back Realtime
+## Hear your microphone live
+
+Wear headphones for this one, or it will feed back.
 
 ```javascript
 const { RtAudio, RtAudioFormat } = require("@voicehype/audify-plus");
 
-// Init RtAudio instance using default sound API
-const rtAudio = new RtAudio(/* Insert here specific API if needed */);
+const audio = new RtAudio();
 
-// Open the input/output stream
-rtAudio.openStream(
-  {
-    deviceId: rtAudio.getDefaultOutputDevice(), // Output device id (Get all devices using `getDevices`)
-    nChannels: 1, // Number of channels
-    firstChannel: 0, // First channel index on device (default = 0).
-  },
-  {
-    deviceId: rtAudio.getDefaultInputDevice(), // Input device id (Get all devices using `getDevices`)
-    nChannels: 1, // Number of channels
-    firstChannel: 0, // First channel index on device (default = 0).
-  },
-  RtAudioFormat.RTAUDIO_SINT16, // PCM Format - Signed 16-bit integer
-  48000, // Sampling rate is 48kHz
-  1920, // Frame size is 1920 (40ms)
-  "MyStream", // The name of the stream (used for JACK Api)
-  (pcm) => rtAudio.write(pcm) // Input callback function, write every input pcm data to the output buffer
+audio.openStream(
+  { deviceId: audio.getDefaultOutputDevice(), nChannels: 1, firstChannel: 0 },
+  { deviceId: audio.getDefaultInputDevice(), nChannels: 1, firstChannel: 0 },
+  RtAudioFormat.RTAUDIO_SINT16,
+  48000,                        // sample rate
+  1920,                         // samples per frame, 40 ms
+  "MyStream",
+  (pcm) => audio.write(pcm),    // called with every recorded frame
+  null                          // called after each played frame
 );
 
-// Start the stream
-rtAudio.start();
+audio.start();
 ```
 
-### RtAudio Device Query
+To record only, pass `null` as the output. Call `audio.stop()` and `audio.closeStream()` when you're done.
 
-```javascript
-const { RtAudio, RtAudioApi } = require("@voicehype/audify-plus");
+## API at a glance
 
-const rtAudio = new RtAudio(RtAudioApi.RTAUDIO_API_UNSPECIFIED);
-const devices = rtAudio.getDevices();
-console.log('Available audio devices:', devices);
-```
+| Class | Methods |
+| :-- | :-- |
+| `OpusEncoder` | `encode`, `encodeFloat`, and the `bitrate` property |
+| `OpusDecoder` | `decode`, `decodeFloat` |
+| `RtAudio` | `getDevices`, `getDefaultInputDevice`, `getDefaultOutputDevice`, `openStream`, `start`, `stop`, `write`, `closeStream` |
 
-## 🎯 Constants
+`new RtAudio()` picks the system's audio API. To choose one yourself, pass a value such as `RtAudioApi.WINDOWS_WASAPI`, `RtAudioApi.MACOSX_CORE`, `RtAudioApi.LINUX_ALSA` or `RtAudioApi.LINUX_PULSE`.
 
-### Opus Application Types
-```javascript
-const { OpusApplication } = audify;
-- OpusApplication.OPUS_APPLICATION_VOIP
-- OpusApplication.OPUS_APPLICATION_AUDIO
-- OpusApplication.OPUS_APPLICATION_RESTRICTED_LOWDELAY
-```
+Every method and option is documented in [index.d.ts](index.d.ts).
 
-### RtAudio APIs
-```javascript
-const { RtAudioApi } = audify;
-- RtAudioApi.RTAUDIO_API_UNSPECIFIED
-- RtAudioApi.RTAUDIO_API_LINUX_ALSA
-- RtAudioApi.RTAUDIO_API_LINUX_PULSE
-- RtAudioApi.RTAUDIO_API_MACOSX_CORE
-- RtAudioApi.RTAUDIO_API_WINDOWS_WASAPI
-// ... and more
-```
+## Credits
 
-## 📈 Performance
+The audio engine is the work of [Almog Hamdani's Audify](https://github.com/almoghamdani/audify), built on [Opus](https://opus-codec.org/) and [RtAudio](https://github.com/thestk/rtaudio). Audify Plus adds the bundled binaries and the direct loading.
 
-- **Zero runtime dependencies** - All binaries are prebuilt
-- **Direct binary loading** - No file copying at runtime
-- **Optimized for extensions** - Minimal file system operations
-- **Cross-platform** - Native performance on all supported platforms
-
-## 🤝 Contributing
-
-This is an enhanced version of the original Audify project. For issues related to the core audio functionality, please refer to the [original Audify repository](https://github.com/almoghamdani/audify).
-
-For issues specific to audify-plus enhancements:
-1. Fork this repository
-2. Create a feature branch
-3. Make your changes
-4. Test across platforms
-5. Submit a pull request
-
-## 📄 License
-
-MIT License - same as the original Audify project.
-
-## 🙏 Acknowledgments
-
-- Original [Audify](https://github.com/almoghamdani/audify) project by [almoghamdani](https://github.com/almoghamdani)
-- The Opus codec team
-- The RtAudio library developers
-
-## 📚 API Reference
-
-### Classes
-
-#### `OpusEncoder`
-- `constructor(sampleRate, channels, application)`
-- `encode(buffer)` - Encode PCM audio to Opus
-- `destroy()` - Clean up encoder resources
-
-#### `OpusDecoder`
-- `constructor(sampleRate, channels)`
-- `decode(buffer)` - Decode Opus audio to PCM
-- `destroy()` - Clean up decoder resources
-
-#### `RtAudio`
-- `constructor(api)`
-- `getDevices()` - Get available audio devices
-- `openStream(outputParams, inputParams, format, sampleRate, bufferFrames, callback)`
-- `closeStream()` - Close audio stream
-- `startStream()` - Start audio processing
-- `stopStream()` - Stop audio processing
-
----
-
-**Made with ❤️ by VoiceHype, Alhamdulillah! Visit [voicehype.ai](https://voicehype.ai)**
+MIT licensed, like the original. See [LICENSE](LICENSE).
